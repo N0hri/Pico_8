@@ -1,5 +1,7 @@
 function _init()
     poke(0x5f2d, 1)
+    
+    --player--
     mx = 50
     my = 50
     satoru = {0, 1, 2, 3, 4, 5, 6, 16}
@@ -10,15 +12,19 @@ function _init()
     movingx = false
     anim_t = 0
     flipx = false
-    disp = 50
-    cords = {}
-    vy = 4
     life = 2
     timer = 1
     shake = false
     death = false
+    shake_cd = 5
+
+    --dispensator--
+    disp = 50
+    cords = {}
+    find(disp)
     
     --arrows--
+    vy = 4
     arrows = {}
     arrow = false
     arrowtime = 6
@@ -34,13 +40,28 @@ function _init()
         add(cookies, {cx = x*8, cy = 02*8})
     end
 
-    --finders--
-    find(disp)
+    --keys--
+    numkeys = 0
+    keys = {}
+    add(keys, {kx = 38*8, ky = 11 * 8, used = false, picked = false})
+    add(keys, {kx = 38*8, ky = 11 * 8, used = false, picked = false})
+    
+    --test--
+    add(keys, {kx = 30, ky = 50, used = false, picked = false})
+    add(keys, {kx = 30, ky = 50, used = false, picked = false})
+    
+    kx, ky = 0, 0
+
+    --doors--
+    doors = {} 
+    add(doors, {sprite = 33, px = 24 * 8, py = 15 * 8, closed = true})
+    add(doors, {sprite = 34, px = 25 * 8, py = 15 * 8, closed = true})
+    open = false
+
 end
 
 function _update()
     local dx, dy = 0, 0
-    local bx, by = 0, 0
     moving = false
     player()
     frame = animation()
@@ -92,14 +113,53 @@ function _update()
         death = true
     end
 
-    --spawns cookies--
+    --interacts with cookies--
     for i in all(cookies) do
-        bx = i.cx * 8
-        by = i.cy * 8
         if (mx >= (i.cx - 6) and mx <= (i.cx + 6)) and (my >= (i.cy - 5) and my <= (i.cy + 5)) then
             life += 1
         end
+    end
 
+    --Interacts with keys--
+    for k in all(keys) do
+        if (mx >= (k.kx - 6) and mx <= (k.kx + 6)) and (my >= (k.ky - 5) and my <= (k.ky + 5)) then
+            if k.picked == false then 
+                numkeys += 1
+            end
+
+            k.kx = kx + mx 
+            k.ky = ky + my 
+            k.picked = true
+        end
+        
+    end
+
+    --interacts with doors--
+    for p in all(doors) do
+        if (mx >= (p.px - 10) and mx <= (p.px + 10)) and (my >= (p.py - 10) and my <= (p.py + 10)) then
+            shake_cd -= 1
+            if numkeys > 0 then
+                local used_key = nil
+                
+                for k in all(keys) do
+                    if k.picked and not k.used then
+                        used_key = k
+                        break
+                    end
+                end
+
+                if used_key != nil then
+                    mset(flr(p.px / 8), flr(p.py / 8), p.sprite)
+                    numkeys -= 1
+                    used_key.used = true
+                    del(keys, used_key)
+                    p.closed = false
+                end
+            elseif shake_cd <= 0 then
+                shake = true
+                shake_cd = 60
+            end
+        end
     end
 end
 
@@ -214,11 +274,21 @@ function _draw()
         spr(26, c.cx, c.cy )
     end
 
+    --doors--
+    for p in all(doors) do
+        if p.closed then
+            spr(32  , p.px, p.py)
+        end
+    end
+
+
+    --keys--
+    for k in all(keys) do
+        spr(27, k.kx, k.ky)
+    end
+
     spr(satoru[frame], mx, my, 1, 1, flipx, false)
 
-    --for d in all(cords) do
-    --    print(d.tx..","..d.ty, d.tx*8, d.ty*8 - 6, 11)
-    --end
     --arrow--
     if arrow then
         spr(8, arrows[1].x, arrows[1].y)
@@ -227,7 +297,7 @@ function _draw()
     --reset ui--
     camera()
 
-    print("arrowtime: "..arrowtime)
+    print((numkeys / 2), 10, 12)
     
     if life == 2 then
         spr(10, 1, 1)
@@ -236,7 +306,9 @@ function _draw()
         spr(10, 1, 1)
         spr(11, 10, 1)
     else
-        spr(11, 1, 1)
-        spr(11, 10, 1)
+        spr(10, 1, 1)
+        spr(10, 10, 1)
     end
+
+    spr(42, 1, 10)
 end
